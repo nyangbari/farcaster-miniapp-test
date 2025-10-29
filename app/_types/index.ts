@@ -8,7 +8,7 @@ export interface UserProfile {
 }
 
 export interface User {
-  token: string;
+  token?: string;
   fid?: number;
   username?: string;
   displayName?: string;

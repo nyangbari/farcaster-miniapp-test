@@ -11,10 +11,14 @@ import AppHeader from "@/app/_components/AppHeader";
 import AuthSection from "@/app/_components/AuthSection";
 import WalletSection from "@/app/_components/WalletSection";
 
+// SDK 타입을 any로 캐스팅하여 타입 문제 완전히 우회
+const miniappSdk = sdk as any;
+
 export default function UserAuthorization() {
   const [isSDKLoaded, setIsSDKLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isInMiniApp, setIsInMiniApp] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
   const { address, isConnected } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
@@ -22,16 +26,30 @@ export default function UserAuthorization() {
   useEffect(() => {
     const initSDK = async () => {
       try {
-        const inMiniApp = await sdk.isInMiniApp();
+        const inMiniApp = await miniappSdk.isInMiniApp();
         setIsInMiniApp(inMiniApp);
-        setIsSDKLoaded(true);
 
-        await sdk.actions.ready();
+        // MiniApp 내부에서만 context로부터 사용자 정보를 자동으로 가져옴
+        if (inMiniApp) {
+          const contextUser = miniappSdk.context?.user;
+          
+          if (contextUser) {
+            setUser({
+              fid: contextUser.fid,
+              username: contextUser.username,
+              displayName: contextUser.displayName,
+              pfpUrl: contextUser.pfpUrl,
+            });
+          }
+        }
+
+        setIsSDKLoaded(true);
+        await miniappSdk.actions.ready();
       } catch (error) {
         console.error(UI_MESSAGES.errors.sdkInitFailed, error);
         setIsSDKLoaded(true);
         try {
-          await sdk.actions.ready();
+          await miniappSdk.actions.ready();
         } catch (readyError) {
           console.error("Failed to call sdk.actions.ready():", readyError);
         }
@@ -41,18 +59,28 @@ export default function UserAuthorization() {
     initSDK();
   }, []);
 
-  const authenticateUser = async () => {
+  // 백엔드 API를 호출해야 하는 경우에만 사용
+  const fetchDetailedProfile = async () => {
     try {
+      setIsLoadingProfile(true);
       if (!isInMiniApp) {
         alert(UI_MESSAGES.errors.notInFarcaster);
         return;
       }
-      const { token } = await sdk.quickAuth.getToken();
 
+      // QuickAuth 토큰을 사용하여 백엔드에서 추가 사용자 정보 가져오기
+      const { token } = await miniappSdk.quickAuth.getToken();
       const userData = await fetchUserProfile(token);
-      setUser({ token, ...userData });
+      
+      setUser((prev) => ({
+        ...prev,
+        token,
+        ...userData,
+      }));
     } catch (error) {
-      console.error(UI_MESSAGES.errors.authFailed, error);
+      console.error("Failed to fetch detailed profile:", error);
+    } finally {
+      setIsLoadingProfile(false);
     }
   };
 
@@ -65,7 +93,11 @@ export default function UserAuthorization() {
       <AppHeader isInMiniApp={isInMiniApp} />
 
       <div className="space-y-6">
-        <AuthSection user={user} onAuthenticate={authenticateUser} />
+        <AuthSection
+          user={user}
+          isLoadingProfile={isLoadingProfile}
+          onFetchDetailedProfile={fetchDetailedProfile}
+        />
 
         <WalletSection
           isConnected={isConnected}

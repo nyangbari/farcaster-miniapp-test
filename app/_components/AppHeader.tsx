@@ -18,15 +18,15 @@ export default function AppHeader({ isInMiniApp }: AppHeaderProps) {
       />
       <h1 className="text-2xl font-bold mb-6">{APP_CONFIG.title}</h1>
 
-      <div className="mb-4 px-3 py-1 rounded-full text-sm font-medium">
+      <div className="mb-4">
         <span
-          className={`${
+          className={`px-3 py-1 rounded-full text-sm font-medium ${
             isInMiniApp
               ? "bg-green-100 text-green-800"
               : "bg-blue-100 text-blue-800"
           }`}
         >
-          {isInMiniApp ? UI_MESSAGES.miniAppMode : UI_MESSAGES.webMode}
+          {isInMiniApp ? "🟢 " + UI_MESSAGES.miniAppMode : "🔵 " + UI_MESSAGES.webMode}
         </span>
       </div>
     </>
